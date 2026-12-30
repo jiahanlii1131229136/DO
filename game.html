@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>角色切換播放器</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Microsoft JhengHei", Arial, sans-serif;
+      background-color: #f4f6f9;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+    }
+
+    .container {
+      background: #ffffff;
+      padding: 36px 40px;
+      border-radius: 16px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 28px;
+    }
+
+    /* 對應 123.png 上方的長方形顯示框 */
+    .display-box {
+      width: 280px;
+      height: 360px;
+      border: 4px solid #000000;
+      background-color: #fafafa;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      overflow: hidden;
+      position: relative;
+      padding: 10px;
+    }
+
+    .display-box img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      display: none;
+    }
+
+    .placeholder-text {
+      color: #666666;
+      font-size: 16px;
+      text-align: center;
+      line-height: 1.6;
+    }
+
+    .char-name {
+      position: absolute;
+      bottom: 8px;
+      background: rgba(0, 0, 0, 0.65);
+      color: #ffffff;
+      padding: 4px 12px;
+      border-radius: 12px;
+      font-size: 14px;
+      display: none;
+    }
+
+    /* 對應 123.png 下方的 1 2 3 按鈕列 */
+    .button-group {
+      display: flex;
+      justify-content: space-between;
+      width: 280px;
+      gap: 16px;
+    }
+
+    .btn-num {
+      flex: 1;
+      font-size: 32px;
+      font-weight: bold;
+      padding: 10px 0;
+      border: 3px solid #000000;
+      background-color: #ffffff;
+      color: #000000;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .btn-num:hover {
+      background-color: #f0f0f0;
+      transform: translateY(-2px);
+    }
+
+    .btn-num:active {
+      transform: translateY(1px);
+    }
+
+    .btn-num.active {
+      background-color: #000000;
+      color: #ffffff;
+    }
+
+    .status {
+      font-size: 13px;
+      color: #888888;
+      height: 18px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <!-- 上方圖片顯示框 -->
+    <div class="display-box">
+      <div id="placeholder" class="placeholder-text">請點擊下方按鈕<br>1、2 或 3</div>
+      <img id="charImage" src="" alt="角色圖片" />
+      <div id="charName" class="char-name"></div>
+    </div>
+
+    <!-- 下方 1 2 3 按鈕 -->
+    <div class="button-group">
+      <button class="btn-num" onclick="selectCharacter('1', this)">1</button>
+      <button class="btn-num" onclick="selectCharacter('2', this)">2</button>
+      <button class="btn-num" onclick="selectCharacter('3', this)">3</button>
+    </div>
+
+    <div id="statusText" class="status"></div>
+  </div>
+
+  <script>
+    // ★ 請將這裡替換成你部署 Google Apps Script 後取得的 /exec 網址
+    const GAS_API_URL = "https://script.google.com/macros/s/AKfycbzYDRPDonZ98MKvgPBFaruqVp6aNYvgmJIYEpZLQZD9yKgFWwuGqK06qiMnTSMj7cElNw/exec";
+
+    // 初始化 Web Audio API（用來即時產生 1.wav / 2.wav / 3.wav 音效）
+    let audioCtx = null;
+    function getAudioContext() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+      return audioCtx;
+    }
+
+    /**
+     * 產生並播放對應的音效（1.wav, 2.wav, 3.wav）
+     * 若未來你想改用真實音檔，只要將下方註解打開並把 1.wav~3.wav 放在同資料夾即可：
+     * new Audio(`${id}.wav`).play();
+     */
+    function playSound(id) {
+      const ctx = getAudioContext();
+      const now = ctx.currentTime;
+
+      if (id === "1") {
+        // 1.wav：哆啦A夢風格（輕快銅鈴叮咚上升音）
+        playTone(ctx, 523.25, now, 0.12, "triangle", 0.25);       // C5
+        playTone(ctx, 659.25, now + 0.1, 0.12, "triangle", 0.25); // E5
+        playTone(ctx, 783.99, now + 0.2, 0.25, "sine", 0.3);      // G5
+      } else if (id === "2") {
+        // 2.wav：Hello Kitty 風格（可愛雙音清脆鈴聲）
+        playTone(ctx, 880.00, now, 0.15, "sine", 0.22);           // A5
+        playTone(ctx, 1174.66, now + 0.12, 0.28, "sine", 0.25);   // D6
+      } else if (id === "3") {
+        // 3.wav：櫻桃小丸子風格（活潑跳躍三連音）
+        playTone(ctx, 392.00, now, 0.1, "square", 0.08);          // G4
+        playTone(ctx, 523.25, now + 0.1, 0.1, "square", 0.08);    // C5
+        playTone(ctx, 659.25, now + 0.2, 0.22, "triangle", 0.22); // E5
+      }
+    }
+
+    function playTone(ctx, freq, startTime, duration, type, volume) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, startTime);
+
+      gain.gain.setValueAtTime(volume, startTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc.start(startTime);
+      osc.stop(startTime + duration);
+    }
+
+    // 點擊按鈕後的處理流程
+    async function selectCharacter(id, btnElement) {
+      // 1. 立即播放對應音效
+      playSound(id);
+
+      // 2. 更新按鈕選取樣式
+      document.querySelectorAll(".btn-num").forEach(btn => btn.classList.remove("active"));
+      btnElement.classList.add("active");
+
+      const placeholder = document.getElementById("placeholder");
+      const img = document.getElementById("charImage");
+      const charName = document.getElementById("charName");
+      const statusText = document.getElementById("statusText");
+
+      statusText.textContent = `載入中...（播放音效 ${id}.wav）`;
+
+      try {
+        // 3. 呼叫 GAS 後端 API 取得圖片與資料
+        const response = await fetch(`${GAS_API_URL}?id=${id}`);
+        const result = await response.json();
+
+        if (result.status === "success" && result.data) {
+          placeholder.style.display = "none";
+          img.style.display = "block";
+          img.src = result.data.imageUrl;
+
+          charName.style.display = "block";
+          charName.textContent = result.data.name;
+
+          statusText.textContent = `已顯示：${result.data.name}｜音效：${result.data.sound}`;
+        } else {
+          statusText.textContent = "找不到對應資料。";
+        }
+      } catch (error) {
+        console.error("呼叫 GAS API 失敗：", error);
+        statusText.textContent = "連線失敗，請檢查 GAS 部署網址與存取權限。";
+      }
+    }
+  </script>
+</body>
+</html>
